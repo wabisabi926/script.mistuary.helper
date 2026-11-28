@@ -119,6 +119,13 @@ def main():
         skin_bridge.toggle(req.key)
         return
 
+    if req.action == "video_item_action":
+        from lib import video_action
+
+        video_action.run_action()
+        kodi.end_directory(HANDLE)
+        return
+
     if req.action == "clear_cache":
         from lib import cache
 
