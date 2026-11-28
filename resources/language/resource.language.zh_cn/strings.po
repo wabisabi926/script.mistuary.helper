@@ -38,7 +38,7 @@ msgstr "请从皮肤搜索进入本插件。"
 
 msgctxt "#32021"
 msgid "No Emby server found. Sign in to the Emby add-on first."
-msgstr "没有找到 Emby 服务器，请先登录 Emby 插件。"
+msgstr "未找到 Emby 服务器。请先登录 Emby 插件。"
 
 msgctxt "#32022"
 msgid "Type something to search."
@@ -46,7 +46,7 @@ msgstr "请输入搜索词。"
 
 msgctxt "#32023"
 msgid "Emby login expired. Reconnect the Emby add-on."
-msgstr "Emby 登录已失效，请重新连接 Emby 插件。"
+msgstr "Emby 登录已过期，请重新连接 Emby 插件。"
 
 msgctxt "#32024"
 msgid "Cannot reach the Emby server. Check the network or address."
@@ -58,7 +58,7 @@ msgstr "Emby 返回错误（HTTP {0}）。"
 
 msgctxt "#32026"
 msgid "No results for “{0}”."
-msgstr "没有找到“{0}”。"
+msgstr "未找到“{0}”。"
 
 msgctxt "#32027"
 msgid "Load more…"
@@ -74,7 +74,7 @@ msgstr "优先使用 Emby 的豆瓣评分"
 
 msgctxt "#32036"
 msgid "Server URL override"
-msgstr "地址覆盖"
+msgstr "服务器地址覆盖"
 
 msgctxt "#32037"
 msgid "API key override"
@@ -122,11 +122,11 @@ msgstr "留空跟随 Emby for Kodi Next Gen；仅评分需查询其他服务器�
 
 msgctxt "#32052"
 msgid "The address and API key must both be set; rating lookups only, search still uses the Emby add-on."
-msgstr "地址与 API Key 需同时填写才生效；仅影响评分查询，搜索仍走 Emby 插件。"
+msgstr "地址与 API Key 需同时填写才生效；仅影响评分查询，搜索仍通过 Emby 插件进行。"
 
 msgctxt "#32053"
 msgid "Tests the address and API key above; the result appears as a notification."
-msgstr "测试上方地址与 API Key，结果显示为通知。"
+msgstr "测试上述地址与 API Key，结果以通知形式显示。"
 
 msgctxt "#32054"
 msgid "Results per page, default 100."
@@ -138,7 +138,7 @@ msgstr "搜索结果缓存时间，默认 300 秒。"
 
 msgctxt "#32056"
 msgid "Show the Douban rating on the info page; no Douban requests when off."
-msgstr "在详情页显示豆瓣分；关闭后不再请求豆瓣。"
+msgstr "在详情页显示豆瓣评分；关闭后不再向豆瓣发起请求。"
 
 msgctxt "#32057"
 msgid "Prefer StrmAssistant ratings; when off, query the public API directly."
@@ -170,15 +170,15 @@ msgstr "按目录补全（剧集 / 音乐）"
 
 msgctxt "#32065"
 msgid "File manager only: add later episode files or music tracks to the playlist. Movies are not supported."
-msgstr "仅文件管理器：将后续剧集或音乐加入播放列表；电影不适用。"
+msgstr "仅文件管理器：将后续剧集文件或音乐曲目加入播放列表；不支持电影。"
 
 msgctxt "#32066"
 msgid "Fall back to the public API when no rating"
-msgstr "无豆瓣分时回退公开接口"
+msgstr "无豆瓣评分时回退至公开接口"
 
 msgctxt "#32067"
 msgid "Fetch from the public API when StrmAssistant has no rating. One extra request on first view."
-msgstr "StrmAssistant 有条目但无评分时改查公开接口；首次显示多一次请求。"
+msgstr "StrmAssistant 有条目但无评分时改用公开接口；首次查看会额外发起一次请求。"
 
 msgctxt "#32068"
 msgid "Next season"
@@ -194,7 +194,7 @@ msgstr "文件播放记录"
 
 msgctxt "#32071"
 msgid "Remember the playback position of file-manager videos and prompt to continue."
-msgstr "记录文件管理器中的视频进度，起播时提示继续播放。"
+msgstr "记录文件管理器中的视频播放位置，开始播放时提示继续播放。"
 
 msgctxt "#32072"
 msgid "Playback record"
@@ -230,7 +230,7 @@ msgstr "保留天数"
 
 msgctxt "#32084"
 msgid "Records older than this are deleted; Never only trims by limit"
-msgstr "超过保留天数后自动删除；“永不”只按上限清理"
+msgstr "超过保留天数的记录将被删除；选择“永不”时仅按记录上限清理。"
 
 msgctxt "#32085"
 msgid "30 days"
@@ -258,7 +258,7 @@ msgstr "记录上限（条）"
 
 msgctxt "#32091"
 msgid "Delete the oldest records above the limit"
-msgstr "超过上限时删除最旧记录"
+msgstr "超过上限时，删除最早的记录。"
 
 msgctxt "#32092"
 msgid "Clean up now"
@@ -274,7 +274,7 @@ msgstr "清空全部记录"
 
 msgctxt "#32095"
 msgid "Clear all file playback records permanently"
-msgstr "清空全部文件播放记录，不可恢复"
+msgstr "永久清空全部文件播放记录"
 
 msgctxt "#32096"
 msgid "Clear all file playback records?"
@@ -322,7 +322,7 @@ msgstr "记录 HTTP(S) 视频"
 
 msgctxt "#32107"
 msgid "Off by default. Use only for fixed HTTP/WebDAV sources; tokenized links are not recommended"
-msgstr "默认关闭。固定 HTTP/WebDAV 源可开启；带 token 的直链不建议"
+msgstr "默认关闭。仅适用于固定 HTTP/WebDAV 源；不建议记录带 token 的直链。"
 
 msgctxt "#32108"
 msgid "Maintenance"
@@ -334,7 +334,7 @@ msgstr "续播询问方式"
 
 msgctxt "#32110"
 msgid "Ask: show the dialog; Auto: jump to the saved position; Off: always start from the beginning."
-msgstr "询问：对话框选择；自动继续：直接跳到上次位置；不询问：每次从头播放。"
+msgstr "询问：显示对话框；自动继续：直接跳至上次位置；不询问：每次从头播放。"
 
 msgctxt "#32111"
 msgid "Ask (default)"
@@ -366,8 +366,8 @@ msgstr "媒体库封面同步失败（{0}）"
 
 msgctxt "#32155"
 msgid "Nothing to show here"
-msgstr "没有可显示的内容"
+msgstr "暂无内容"
 
 msgctxt "#32156"
 msgid "No similar titles found"
-msgstr "没有找到相似内容"
+msgstr "未找到相似内容"
