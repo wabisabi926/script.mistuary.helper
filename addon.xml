@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <addon id="script.mistuary.helper"
        name="Mistuary Helper"
-       version="0.6.1"
+       version="0.6.2"
        provider-name="wabisabi926">
     <requires>
         <import addon="xbmc.python" version="3.0.1"/>
@@ -27,8 +27,8 @@
     <extension point="xbmc.addon.metadata">
         <summary lang="en_gb">Required by the Mistuary skin: server-side search, Douban ratings, playlist completion, file resume and library covers</summary>
         <summary lang="zh_cn">Mistuary 皮肤的必需组件：服务端搜索、豆瓣评分、播放列表补全、文件播放记录与媒体库封面</summary>
-        <description lang="en_gb">Required by the Mistuary skin (hard dependency). Search uses the Emby server, so Chinese titles, original titles, full pinyin and initials work like in the Emby app. Douban ratings are read from the StrmAssistant Emby plugin first, falling back to the public Douban API. Playlists are completed by folder, season or next season. File playback resume only records the file manager (10003) and never writes Kodi's native resume point. Library covers are synced locally for the home screen.</description>
-        <description lang="zh_cn">Mistuary 皮肤的必需组件（addon.xml 硬依赖）。搜索走 Emby 服务端，支持中文标题、原名、全拼和首字母；详情页豆瓣评分优先从 StrmAssistant 插件读取，失败再回退豆瓣公开接口；播放列表按目录、按季或跨季补全；文件播放记录只记文件管理器（10003）的进度，不写 Kodi 原生续播点；媒体库封面同步到本地供首页使用。</description>
+        <description lang="en_gb">Required by the Mistuary skin (hard dependency). Search uses the Emby server, so Chinese titles, original titles, full pinyin and initials work like in the Emby app. Douban ratings are read from the StrmAssistant Emby plugin first, falling back to the public Douban API. Library episodes are completed by season or next season; the file manager only completes episode files and music, never movies. Custom movie and TV panels follow Kodi's native select and play actions. File playback resume only records the file manager (10003) and never writes Kodi's native resume point. Library covers are synced locally for the home screen.</description>
+        <description lang="zh_cn">Mistuary 皮肤的必需组件（addon.xml 硬依赖）。搜索走 Emby 服务端，支持中文标题、原名、全拼和首字母；详情页豆瓣评分优先从 StrmAssistant 插件读取，失败再回退豆瓣公开接口；媒体库剧集按季或跨季补全，文件管理器只补剧集文件或音乐，电影不补全；自定义电影 / 电视剧面板服从 Kodi 原生选择与播放动作。文件播放记录只记文件管理器（10003）的播放位置，不写 Kodi 原生续播点；媒体库封面同步到本地供首页使用。</description>
         <disclaimer lang="zh_cn">只在本地读取 Emby 插件的服务器配置，令牌不会写入日志或缓存。</disclaimer>
         <language></language>
         <platform>all</platform>
