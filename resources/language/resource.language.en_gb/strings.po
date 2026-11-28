@@ -157,20 +157,20 @@ msgid "Playlist completion"
 msgstr "Playlist completion"
 
 msgctxt "#32061"
-msgid "When a library episode starts, queue the rest of the season; playback is not interrupted."
-msgstr "When a library episode starts, queue the rest of the season; playback is not interrupted."
+msgid "From the current episode, add later episodes in the same season to the playlist. Earlier episodes are not added."
+msgstr "From the current episode, add later episodes in the same season to the playlist. Earlier episodes are not added."
 
 msgctxt "#32063"
 msgid "Rest of season"
 msgstr "Rest of season"
 
 msgctxt "#32064"
-msgid "Rest of folder"
-msgstr "Rest of folder"
+msgid "Rest of folder (episodes / music)"
+msgstr "Rest of folder (episodes / music)"
 
 msgctxt "#32065"
-msgid "When playback starts from a folder, queue the rest of the folder; playback is not interrupted."
-msgstr "When playback starts from a folder, queue the rest of the folder; playback is not interrupted."
+msgid "File manager only: add later episode files or music tracks to the playlist. Movies are not supported."
+msgstr "File manager only: add later episode files or music tracks to the playlist. Movies are not supported."
 
 msgctxt "#32066"
 msgid "Fall back to the public API when no rating"
@@ -185,8 +185,8 @@ msgid "Next season"
 msgstr "Next season"
 
 msgctxt "#32069"
-msgid "When the last episode of a season starts, queue the first episode of the next season; use with Rest of season."
-msgstr "When the last episode of a season starts, queue the first episode of the next season; use with Rest of season."
+msgid "Requires Rest of season. After the season ends, add the first unwatched episode of the next season."
+msgstr "Requires Rest of season. After the season ends, add the first unwatched episode of the next season."
 
 msgctxt "#32070"
 msgid "File playback resume"

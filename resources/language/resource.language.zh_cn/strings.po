@@ -157,20 +157,20 @@ msgid "Playlist completion"
 msgstr "播放列表补全"
 
 msgctxt "#32061"
-msgid "When a library episode starts, queue the rest of the season; playback is not interrupted."
-msgstr "剧集起播时，把本季其余剧集加入队列；不打断播放。"
+msgid "From the current episode, add later episodes in the same season to the playlist. Earlier episodes are not added."
+msgstr "从当前集开始，将本季后续剧集加入播放列表；不加入当前集之前的剧集。"
 
 msgctxt "#32063"
 msgid "Rest of season"
 msgstr "按季补全"
 
 msgctxt "#32064"
-msgid "Rest of folder"
-msgstr "按目录补全"
+msgid "Rest of folder (episodes / music)"
+msgstr "按目录补全（剧集 / 音乐）"
 
 msgctxt "#32065"
-msgid "When playback starts from a folder, queue the rest of the folder; playback is not interrupted."
-msgstr "从文件夹起播时，把同目录其余条目加入队列；不打断播放。"
+msgid "File manager only: add later episode files or music tracks to the playlist. Movies are not supported."
+msgstr "仅文件管理器：将后续剧集或音乐加入播放列表；电影不适用。"
 
 msgctxt "#32066"
 msgid "Fall back to the public API when no rating"
@@ -182,11 +182,11 @@ msgstr "StrmAssistant 有条目但无评分时改查公开接口；首次显示�
 
 msgctxt "#32068"
 msgid "Next season"
-msgstr "跨季继续"
+msgstr "跨季补全"
 
 msgctxt "#32069"
-msgid "When the last episode of a season starts, queue the first episode of the next season; use with Rest of season."
-msgstr "本季最后一集起播时，把下一季第一集加入队列；需配合按季补全。"
+msgid "Requires Rest of season. After the season ends, add the first unwatched episode of the next season."
+msgstr "需开启按季补全；本季结束后加入下一季首个未观看剧集。"
 
 msgctxt "#32070"
 msgid "File playback resume"
