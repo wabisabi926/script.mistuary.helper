@@ -38,7 +38,11 @@ class HelperPlayer(xbmc.Player):
                 folder = addon.getSettingBool("playlist_completion_folder")
                 next_season = addon.getSettingBool("playlist_completion_next_season")
                 if season or folder:
-                    playlist_sync.extend_playlist(season, folder, next_season)
+                    from_filemanager = bool(xbmc.getCondVisibility(
+                        "Window.Previous(filemanager)"))
+                    playlist_sync.extend_playlist(
+                        season, folder, next_season,
+                        from_filemanager=from_filemanager)
         except Exception as exc:  # noqa: BLE001 - 服务不能因异常退出
             log.error("playlist completion failed: %s" % exc)
 

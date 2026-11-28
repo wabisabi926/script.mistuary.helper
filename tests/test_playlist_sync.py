@@ -1,5 +1,10 @@
 # -*- coding: utf-8 -*-
+import os
+import sys
+import types
 import unittest
+import xml.etree.ElementTree as ET
+from unittest import mock
 
 from lib import playlist_sync
 
@@ -86,6 +91,32 @@ class FollowingFilesTest(unittest.TestCase):
         )
 
 
+    def test_episode_only_filters_movies(self):
+        files = [
+            "/tv/Show.S01E01.mkv",
+            "/tv/Show.S01E02.mkv",
+            "/tv/Movie.mkv",
+            "/tv/Show.S01E03.mkv",
+        ]
+        self.assertEqual(
+            playlist_sync.following_files(
+                files, "/tv/Show.S01E01.mkv", episode_only=True),
+            ["/tv/Show.S01E02.mkv", "/tv/Show.S01E03.mkv"],
+        )
+
+
+class LooksLikeEpisodeFileTest(unittest.TestCase):
+    def test_common_episode_names(self):
+        for path in ("/tv/Show.S01E02.mkv", "/tv/Show - 1x03.mkv",
+                     "/tv/第 4 集.mkv"):
+            self.assertTrue(playlist_sync.looks_like_episode_file(path), path)
+
+    def test_movie_names_are_not_episodes(self):
+        for path in ("/movies/Movie.2024.2160p.mkv", "/movies/1917.mkv",
+                     "/movies/Show.mkv"):
+            self.assertFalse(playlist_sync.looks_like_episode_file(path), path)
+
+
 class AddEpisodesTest(unittest.TestCase):
     def test_dedupes_episode_ids_files_and_current_file(self):
         calls = []
@@ -107,18 +138,34 @@ class AddEpisodesTest(unittest.TestCase):
 
 
 class NextSeasonTest(unittest.TestCase):
-    def test_first_episode_of_next_season(self):
+    def test_first_unwatched_episode_of_next_season(self):
         old_details, old_eps = playlist_sync.episode_details, playlist_sync.season_episodes
         playlist_sync.episode_details = lambda eid: {"tvshowid": 7, "season": 1}
         playlist_sync.season_episodes = lambda tvshowid, season: [
-            {"episodeid": 11, "episode": 3}, {"episodeid": 9, "episode": 1},
+            {"episodeid": 9, "episode": 1, "playcount": 1},
+            {"episodeid": 10, "episode": 2, "playcount": 0},
+            {"episodeid": 11, "episode": 3, "playcount": 0},
         ]
         try:
             item = {"type": "episode", "id": 5, "season": 1, "episode": 10, "file": "/tv/e10.mkv"}
             picked = playlist_sync.next_season_targets(item)
         finally:
             playlist_sync.episode_details, playlist_sync.season_episodes = old_details, old_eps
-        self.assertEqual([e["episodeid"] for e in picked], [9])
+        self.assertEqual([e["episodeid"] for e in picked], [10])
+
+    def test_all_watched_next_season_returns_empty(self):
+        old_details, old_eps = playlist_sync.episode_details, playlist_sync.season_episodes
+        playlist_sync.episode_details = lambda eid: {"tvshowid": 7, "season": 1}
+        playlist_sync.season_episodes = lambda tvshowid, season: [
+            {"episodeid": 9, "episode": 1, "playcount": 2},
+            {"episodeid": 10, "episode": 2, "playcount": 1},
+        ]
+        try:
+            picked = playlist_sync.next_season_targets(
+                {"type": "episode", "id": 5, "season": 1, "episode": 10})
+        finally:
+            playlist_sync.episode_details, playlist_sync.season_episodes = old_details, old_eps
+        self.assertEqual(picked, [])
 
     def test_no_next_season_returns_empty(self):
         old_details, old_eps = playlist_sync.episode_details, playlist_sync.season_episodes
@@ -132,6 +179,29 @@ class NextSeasonTest(unittest.TestCase):
         self.assertEqual(picked, [])
 
 
+class SeasonEpisodesRequestTest(unittest.TestCase):
+    def test_requests_playcount_for_next_unwatched(self):
+        seen = {}
+        old = playlist_sync._rpc
+        playlist_sync._rpc = lambda method, params: (seen.update(params) or {"episodes": []})
+        try:
+            playlist_sync.season_episodes(7, 2)
+        finally:
+            playlist_sync._rpc = old
+        self.assertIn("playcount", seen["properties"])
+
+
+class SettingsDependencyTest(unittest.TestCase):
+    def test_next_season_depends_on_season_completion(self):
+        path = os.path.join(os.path.dirname(os.path.dirname(__file__)),
+                            "resources", "settings.xml")
+        root = ET.parse(path).getroot()
+        setting = root.find(".//setting[@id='playlist_completion_next_season']")
+        self.assertIsNotNone(setting)
+        dependency = setting.find("./dependencies/dependency[@setting='playlist_completion_season']")
+        self.assertIsNotNone(dependency)
+
+
 class ShouldExtendTest(unittest.TestCase):
     def test_only_single_item_and_any_switch(self):
         self.assertFalse(playlist_sync.should_extend(False, False, 1))
@@ -143,24 +213,64 @@ class ShouldExtendTest(unittest.TestCase):
 
 
 class ChooseModeTest(unittest.TestCase):
-    def test_episode_prefers_season(self):
+    def test_library_episode_uses_season(self):
         self.assertEqual(
             playlist_sync.choose_mode("video", {"type": "episode"}, True, True),
             "season",
         )
 
-    def test_episode_without_season_switch_falls_back_to_folder(self):
-        self.assertEqual(
+    def test_library_episode_does_not_fall_back_to_folder(self):
+        self.assertIsNone(
             playlist_sync.choose_mode("video", {"type": "episode"}, False, True),
+        )
+
+    def test_filemanager_episode_uses_folder(self):
+        self.assertEqual(
+            playlist_sync.choose_mode(
+                "video", {"type": "unknown", "file": "/tv/Show.S01E02.mkv"},
+                False, True, from_filemanager=True),
+            "folder_episodes",
+        )
+
+    def test_filemanager_movie_does_not_use_folder(self):
+        self.assertIsNone(
+            playlist_sync.choose_mode(
+                "video", {"type": "unknown", "file": "/movies/Movie.mkv"},
+                False, True, from_filemanager=True),
+        )
+
+    def test_filemanager_audio_uses_folder(self):
+        self.assertEqual(
+            playlist_sync.choose_mode(
+                "audio", {"type": "song", "file": "/music/01.flac"},
+                False, True, from_filemanager=True),
             "folder",
         )
 
-    def test_movie_or_audio_uses_folder(self):
-        self.assertEqual(playlist_sync.choose_mode("video", {"type": "movie"}, True, True), "folder")
-        self.assertEqual(playlist_sync.choose_mode("audio", {"type": "song"}, True, True), "folder")
+    def test_library_audio_does_not_use_folder(self):
+        self.assertIsNone(
+            playlist_sync.choose_mode("audio", {"type": "song"}, False, True),
+        )
 
     def test_nothing_enabled(self):
         self.assertIsNone(playlist_sync.choose_mode("video", {"type": "episode"}, False, False))
+
+
+class FolderFilesTest(unittest.TestCase):
+    def test_lists_files_with_xbmcvfs(self):
+        fake = types.SimpleNamespace(
+            listdir=lambda path: (["subdir"], ["a.mkv", "b.mp3"]))
+        with mock.patch.dict(sys.modules, {"xbmcvfs": fake}):
+            self.assertEqual(
+                playlist_sync.folder_files("D:/media"),
+                ["D:/media/a.mkv", "D:/media/b.mp3"],
+            )
+
+    def test_list_error_returns_empty(self):
+        fake = types.SimpleNamespace(
+            listdir=lambda path: (_ for _ in ()).throw(OSError("offline")))
+        with mock.patch.dict(sys.modules, {"xbmcvfs": fake}):
+            self.assertEqual(playlist_sync.folder_files("dav://nas/media"), [])
 
 
 class FolderPathTest(unittest.TestCase):
@@ -258,7 +368,7 @@ class ExtendPlaylistTest(unittest.TestCase):
             _rpc=lambda method, params: (calls.append((method, params)) or "OK"),
             log=_Log(),
         )
-        added = playlist_sync.extend_playlist(False, True)
+        added = playlist_sync.extend_playlist(False, True, from_filemanager=True)
         self.assertEqual(added, 1)
         self.assertEqual(calls, [(
             "Playlist.Add",
@@ -324,29 +434,54 @@ class ExtendPlaylistTest(unittest.TestCase):
             {"playlistid": 1, "item": {"episodeid": 6}},
         )])
 
-    def test_episode_without_season_data_falls_back_to_folder(self):
+    def test_filemanager_episode_without_library_data_uses_folder(self):
         calls = []
 
         self._patch(
             player_context=lambda: (1, 1, "video"),
             playlist_length=lambda playlistid: 1,
             current_item=lambda playerid: {
-                "type": "episode", "season": None, "episode": None, "file": "/tv/s01e02.mkv",
+                "type": "unknown", "season": -1, "episode": -1,
+                "file": "/tv/Show.S01E02.mkv",
             },
-            season_targets=lambda item: None,
-            folder_files=lambda folder: ["/tv/s01e02.mkv", "/tv/s01e03.mkv"],
+            folder_files=lambda folder: [
+                "/tv/Show.S01E02.mkv", "/tv/Show.S01E03.mkv", "/tv/Movie.mkv",
+            ],
             _rpc=lambda method, params: (calls.append((method, params)) or "OK"),
             log=_Log(),
         )
-        added = playlist_sync.extend_playlist(True, True)
+        added = playlist_sync.extend_playlist(False, True, from_filemanager=True)
         self.assertEqual(added, 1)
         self.assertEqual(calls, [(
             "Playlist.Add",
-            {"playlistid": 1, "item": {"file": "/tv/s01e03.mkv"}},
+            {"playlistid": 1, "item": {"file": "/tv/Show.S01E03.mkv"}},
         )])
 
-    def test_movie_with_minus_one_season_uses_folder(self):
+    def test_library_episode_without_season_data_does_not_use_folder(self):
         calls = []
+
+        def fail_folder(folder):
+            raise AssertionError("library episode must not use folder fallback")
+
+        self._patch(
+            player_context=lambda: (1, 1, "video"),
+            playlist_length=lambda playlistid: 1,
+            current_item=lambda playerid: {
+                "type": "episode", "season": None, "episode": None,
+                "file": "/tv/s01e02.mkv",
+            },
+            folder_files=fail_folder,
+            _rpc=lambda method, params: (calls.append((method, params)) or "OK"),
+            log=_Log(),
+        )
+        self.assertEqual(playlist_sync.extend_playlist(True, True), 0)
+        self.assertEqual(calls, [])
+
+    def test_movie_with_minus_one_season_does_not_use_folder(self):
+        calls = []
+
+        def fail_folder(folder):
+            raise AssertionError("movie folder completion must not run")
 
         self._patch(
             player_context=lambda: (1, 1, "video"),
@@ -354,16 +489,31 @@ class ExtendPlaylistTest(unittest.TestCase):
             current_item=lambda playerid: {
                 "type": "movie", "season": -1, "episode": -1, "file": "/movies/a.mkv",
             },
-            folder_files=lambda folder: ["/movies/a.mkv", "/movies/b.mkv"],
+            folder_files=fail_folder,
             _rpc=lambda method, params: (calls.append((method, params)) or "OK"),
             log=_Log(),
         )
-        added = playlist_sync.extend_playlist(True, True)
-        self.assertEqual(added, 1)
-        self.assertEqual(calls, [(
-            "Playlist.Add",
-            {"playlistid": 1, "item": {"file": "/movies/b.mkv"}},
-        )])
+        self.assertEqual(playlist_sync.extend_playlist(True, True), 0)
+        self.assertEqual(calls, [])
+
+    def test_unknown_video_does_not_queue_folder(self):
+        calls = []
+
+        def fail_folder(folder):
+            raise AssertionError("unknown video folder completion must not run")
+
+        self._patch(
+            player_context=lambda: (1, 1, "video"),
+            playlist_length=lambda playlistid: 1,
+            current_item=lambda playerid: {
+                "type": "unknown", "season": -1, "episode": -1, "file": "/movies/a.mkv",
+            },
+            folder_files=fail_folder,
+            _rpc=lambda method, params: (calls.append((method, params)) or "OK"),
+            log=_Log(),
+        )
+        self.assertEqual(playlist_sync.extend_playlist(False, True), 0)
+        self.assertEqual(calls, [])
 
 
 class LooksLikeVideoTest(unittest.TestCase):

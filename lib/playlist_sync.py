@@ -8,6 +8,7 @@
 from __future__ import annotations
 
 import json
+import posixpath
 import re
 
 from lib import log
@@ -31,6 +32,9 @@ def _norm(path) -> str:
 
 
 _NUMBER_RE = re.compile(r"(\d+)")
+_EPISODE_FILE_RE = re.compile(
+    r"(?i)(s\d{1,2}e\d{1,3}|\d{1,2}x\d{1,3}|第\s*\d{1,3}\s*集)"
+)
 # 只匹配独立词：Movie-trailer.mkv / "Sample" / extras/…；避免误伤片名里含这些词的正常文件
 _EXTRA_RE = re.compile(
     r"(^|[ ._\-\[(])(sample|trailer|extras?|featurette|"
@@ -86,6 +90,12 @@ def looks_like_audio(path) -> bool:
     return ext in AUDIO_EXT
 
 
+def looks_like_episode_file(path) -> bool:
+    """文件管理器剧集只能按文件名识别；电影名里的年份不算。"""
+    name = _norm(path).rsplit("/", 1)[-1]
+    return bool(_EPISODE_FILE_RE.search(name))
+
+
 def following_episodes(episodes, current_episode):
     """按集号返回当前集之后的剧集（升序）。集号未知时返回空，避免猜。"""
     try:
@@ -105,10 +115,11 @@ def following_episodes(episodes, current_episode):
     return sorted(picked, key=lambda e: (int(e.get("episode") or 0), int(e.get("episodeid") or 0)))
 
 
-def following_files(files, current_file, media_type="video"):
+def following_files(files, current_file, media_type="video", episode_only=False):
     """按自然顺序返回当前文件之后的同类媒体文件。
 
     - 视频文件夹会跳过 sample / 预告 / 花絮；
+    - episode_only 时只保留 SxxExx / 1x02 / 第 N 集文件；
     - 同一路径（大小写不同也算）只保留一次；
     - 当前文件不在列表里时返回空。
     """
@@ -117,6 +128,8 @@ def following_files(files, current_file, media_type="video"):
     seen = set()
     for f in (files or []):
         if not check(f):
+            continue
+        if episode_only and not looks_like_episode_file(f):
             continue
         if media_type != "audio" and _is_extra(f):
             continue
@@ -171,12 +184,18 @@ def item_media_kind(item, player_type="video"):
     return "audio" if player_type == "audio" else "video"
 
 
-def choose_mode(media_kind, item, season_enabled, folder_enabled):
-    """剧集优先走同季；拿不到季信息或不是剧集时回退同文件夹。"""
+def choose_mode(media_kind, item, season_enabled, folder_enabled,
+                from_filemanager=False):
+    """媒体库剧集只按季；文件管理器只按目录补剧集/音乐；电影不补。"""
+    if from_filemanager:
+        if media_kind == "audio":
+            return "folder" if folder_enabled else None
+        if (media_kind == "video" and folder_enabled
+                and looks_like_episode_file((item or {}).get("file"))):
+            return "folder_episodes"
+        return None
     if media_kind == "video" and season_enabled and is_episode(item):
         return "season"
-    if folder_enabled:
-        return "folder"
     return None
 
 
@@ -239,7 +258,7 @@ def season_episodes(tvshowid, season):
     result = _rpc("VideoLibrary.GetEpisodes", {
         "tvshowid": int(tvshowid),
         "season": int(season),
-        "properties": ["episode", "file"],
+        "properties": ["episode", "file", "playcount"],
         "sort": {"method": "episode", "order": "ascending"},
     })
     return (result or {}).get("episodes") or []
@@ -254,13 +273,15 @@ def episode_details(episodeid):
 
 
 def folder_files(folderpath):
-    result = _rpc("Files.GetDirectory", {
-        "directory": folderpath,
-        "media": "files",
-        "properties": ["file"],
-    })
-    items = (result or {}).get("files") or []
-    return [i.get("file") for i in items if i.get("filetype") == "file" and i.get("file")]
+    """用 Kodi VFS 列真实目录；RC2 的 JSON-RPC Files.GetDirectory 拒绝本地路径。"""
+    try:
+        import xbmcvfs
+
+        _dirs, files = xbmcvfs.listdir(folderpath)
+        return [posixpath.join(folderpath, name) for name in files]
+    except Exception as exc:  # noqa: BLE001 - 网络盘离线时按空目录处理
+        log.debug("folder list failed: %s" % exc)
+        return []
 
 
 def episode_context(item):
@@ -284,7 +305,7 @@ def episode_context(item):
 
 
 def season_targets(item):
-    """返回同季后续剧集；不是剧集或缺季/集号时返回 None（交给同文件夹）。"""
+    """返回同季后续剧集；不是剧集或缺季/集号时返回 None，不按目录兜底。"""
     context = episode_context(item)
     if context is None:
         return None
@@ -293,9 +314,9 @@ def season_targets(item):
 
 
 def next_season_targets(item):
-    """返回下一季第一集（只一条）；没有下一季时返回空列表。
+    """返回下一季首个未观看集（只一条）；没有下一季或整季看完时返回空。
 
-    只补第一集，不一次塞整季：这一集起播后队列只剩它，按季补全会接着补完下一季。
+    只补一集，不一次塞整季：这一集起播后队列只剩它，按季补全会接着补完下一季。
     """
     context = episode_context(item)
     if context is None:
@@ -303,7 +324,13 @@ def next_season_targets(item):
     tvshowid, season, _episode = context
     episodes = season_episodes(tvshowid, season + 1)
     episodes = sorted(episodes, key=lambda e: int(e.get("episode") or 0))
-    return episodes[:1]
+    for episode in episodes:
+        try:
+            if int(episode.get("playcount") or 0) == 0:
+                return [episode]
+        except (TypeError, ValueError):
+            return [episode]
+    return []
 
 
 def _add_episodes(playlistid, episodes, current_file="") -> int:
@@ -329,7 +356,7 @@ def _add_episodes(playlistid, episodes, current_file="") -> int:
 
 
 def extend_playlist(season_enabled=False, folder_enabled=False,
-                    next_season_enabled=False) -> int:
+                    next_season_enabled=False, from_filemanager=False) -> int:
     """返回实际加入队列的条数；任何异常/不满足条件都返回 0。"""
     context = player_context()
     if not context:
@@ -344,32 +371,34 @@ def extend_playlist(season_enabled=False, folder_enabled=False,
         return 0
 
     media_kind = item_media_kind(item, media_type)
-    mode = choose_mode(media_kind, item, season_enabled, folder_enabled)
+    mode = choose_mode(media_kind, item, season_enabled, folder_enabled,
+                       from_filemanager=from_filemanager)
+    if mode is None:
+        return 0
     if mode == "season":
         picked = season_targets(item)
-        if picked is not None:
-            if picked:
-                added = _add_episodes(playlistid, picked, item.get("file"))
-                log.debug("season completion: +%d" % added)
+        if picked is None:
+            return 0
+        if picked:
+            added = _add_episodes(playlistid, picked, item.get("file"))
+            log.debug("season completion: +%d" % added)
+            return added
+        # 本季最后一集：跨季开关打开时只补下一季第一集
+        if next_season_enabled:
+            nxt = next_season_targets(item)
+            if nxt:
+                added = _add_episodes(playlistid, nxt, item.get("file"))
+                log.debug("next season completion: +%d" % added)
                 return added
-            # 本季最后一集：跨季开关打开时只补下一季第一集
-            if next_season_enabled:
-                nxt = next_season_targets(item)
-                if nxt:
-                    added = _add_episodes(playlistid, nxt, item.get("file"))
-                    log.debug("next season completion: +%d" % added)
-                    return added
-            return 0
-        if not folder_enabled:
-            return 0
-
-    if not folder_enabled:
         return 0
 
     folder = folder_path_for(item)
     if not folder:
         return 0
-    picked = following_files(folder_files(folder), item.get("file"), media_kind)
+    picked = following_files(
+        folder_files(folder), item.get("file"), media_kind,
+        episode_only=(mode == "folder_episodes"),
+    )
     added = 0
     for path in picked:
         if _rpc("Playlist.Add", {"playlistid": int(playlistid), "item": {"file": path}}):
