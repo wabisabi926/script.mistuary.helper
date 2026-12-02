@@ -26,7 +26,7 @@ msgstr "获取豆瓣评分"
 
 msgctxt "#32005"
 msgid "Debug logging"
-msgstr "写调试日志"
+msgstr "记录调试日志"
 
 msgctxt "#32011"
 msgid "Clear cache"
@@ -34,11 +34,11 @@ msgstr "清空缓存"
 
 msgctxt "#32020"
 msgid "Open this add-on from the skin's search page."
-msgstr "请从皮肤搜索进入本插件。"
+msgstr "请从皮肤的搜索页进入本插件。"
 
 msgctxt "#32021"
 msgid "No Emby server found. Sign in to the Emby add-on first."
-msgstr "未找到 Emby 服务器。请先登录 Emby 插件。"
+msgstr "未找到 Emby 服务器。请先在 Emby 插件中登录。"
 
 msgctxt "#32022"
 msgid "Type something to search."
@@ -58,11 +58,11 @@ msgstr "Emby 返回错误（HTTP {0}）。"
 
 msgctxt "#32026"
 msgid "No results for “{0}”."
-msgstr "未找到“{0}”。"
+msgstr "未找到“{0}”的搜索结果。"
 
 msgctxt "#32027"
 msgid "Load more…"
-msgstr "加载更多…"
+msgstr "加载更多……"
 
 msgctxt "#32028"
 msgid "Cache cleared."
@@ -74,11 +74,11 @@ msgstr "优先使用 Emby 的豆瓣评分"
 
 msgctxt "#32036"
 msgid "Server URL override"
-msgstr "服务器地址覆盖"
+msgstr "覆盖服务器地址"
 
 msgctxt "#32037"
 msgid "API key override"
-msgstr "API Key 覆盖"
+msgstr "覆盖 API Key"
 
 msgctxt "#32040"
 msgid "Emby server"
@@ -114,15 +114,15 @@ msgstr "连接失败：{0}"
 
 msgctxt "#32050"
 msgid "Leave empty to use the default server; set only when multiple servers exist."
-msgstr "留空使用默认服务器；仅多服务器时填写。"
+msgstr "留空使用默认服务器；仅存在多个服务器时填写。"
 
 msgctxt "#32051"
 msgid "Leave empty to follow Emby for Kodi Next Gen; set only to rate against another server."
-msgstr "留空跟随 Emby for Kodi Next Gen；仅评分需查询其他服务器时填写地址。"
+msgstr "留空跟随 Emby for Kodi Next Gen；仅需对另一台服务器取评分时填写。"
 
 msgctxt "#32052"
 msgid "The address and API key must both be set; rating lookups only, search still uses the Emby add-on."
-msgstr "地址与 API Key 需同时填写才生效；仅影响评分查询，搜索仍通过 Emby 插件进行。"
+msgstr "地址与 API Key 须同时填写；仅影响评分查询，搜索仍由 Emby 插件完成。"
 
 msgctxt "#32053"
 msgid "Tests the address and API key above; the result appears as a notification."
@@ -130,7 +130,7 @@ msgstr "测试上述地址与 API Key，结果以通知形式显示。"
 
 msgctxt "#32054"
 msgid "Results per page, default 100."
-msgstr "每页搜索结果数量，默认 100。"
+msgstr "每页条数，默认 100。"
 
 msgctxt "#32055"
 msgid "Search cache lifetime, default 300 seconds."
@@ -158,7 +158,7 @@ msgstr "播放列表补全"
 
 msgctxt "#32061"
 msgid "From the current episode, add later episodes in the same season to the playlist. Earlier episodes are not added."
-msgstr "从当前集开始，将本季后续剧集加入播放列表；不加入当前集之前的剧集。"
+msgstr "从当前集起，把本季后续剧集加入播放列表，之前的剧集不加入。"
 
 msgctxt "#32063"
 msgid "Rest of season"
@@ -178,7 +178,7 @@ msgstr "无豆瓣评分时回退至公开接口"
 
 msgctxt "#32067"
 msgid "Fetch from the public API when StrmAssistant has no rating. One extra request on first view."
-msgstr "StrmAssistant 有条目但无评分时改用公开接口；首次查看会额外发起一次请求。"
+msgstr "StrmAssistant 无评分时改用公开接口；首次查看会额外发起一次请求。"
 
 msgctxt "#32068"
 msgid "Next season"
@@ -186,7 +186,7 @@ msgstr "跨季补全"
 
 msgctxt "#32069"
 msgid "Requires Rest of season. After the season ends, add the first unwatched episode of the next season."
-msgstr "需开启按季补全；本季结束后加入下一季首个未观看剧集。"
+msgstr "需开启按季补全；本季结束后加入下一季第一个未看剧集。"
 
 msgctxt "#32070"
 msgid "File playback resume"
@@ -194,7 +194,7 @@ msgstr "文件播放记录"
 
 msgctxt "#32071"
 msgid "Remember the playback position of file-manager videos and prompt to continue."
-msgstr "记录文件管理器中的视频播放位置，开始播放时提示继续播放。"
+msgstr "记录文件管理器中的视频播放位置，再次打开时提示继续播放。"
 
 msgctxt "#32072"
 msgid "Playback record"
@@ -254,7 +254,7 @@ msgstr "永不"
 
 msgctxt "#32090"
 msgid "Record limit"
-msgstr "记录上限（条）"
+msgstr "记录上限"
 
 msgctxt "#32091"
 msgid "Delete the oldest records above the limit"
@@ -266,7 +266,7 @@ msgstr "立即清理"
 
 msgctxt "#32093"
 msgid "Remove expired and over-limit records"
-msgstr "清理过期和超出上限的记录"
+msgstr "清理过期及超出上限的记录"
 
 msgctxt "#32094"
 msgid "Clear all records"
@@ -354,11 +354,11 @@ msgstr "同步媒体库封面"
 
 msgctxt "#32151"
 msgid "Sync library covers from Emby; file names must match library names."
-msgstr "从 Emby 同步媒体库封面到本地；文件名须与库名一致。"
+msgstr "从 Emby 同步媒体库封面；文件名须与媒体库名一致。"
 
 msgctxt "#32152"
 msgid "Library covers updated: {0} saved, {1} skipped, {2} failed"
-msgstr "媒体库封面已更新：{0} 张，跳过 {1}，失败 {2}"
+msgstr "媒体库封面已更新：保存 {0}，跳过 {1}，失败 {2}"
 
 msgctxt "#32153"
 msgid "Library cover sync failed ({0})"
