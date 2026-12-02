@@ -3,7 +3,7 @@
 Mistuary 皮肤的**必需**配套插件 —— 皮肤 `addon.xml` 已声明对它的硬依赖，未安装时皮肤不加载。
 | 组件 | 当前版本 |
 |---|---|
-| Mistuary Helper | 0.6.2 |
+| Mistuary Helper | 0.6.3 |
 
 358 项单测全部通过。
 
