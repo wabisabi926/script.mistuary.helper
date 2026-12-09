@@ -140,9 +140,26 @@ if __name__ == "__main__":
     except Exception as exc:  # noqa: BLE001 - 服务不能因可选功能退出
         log.error("fanart glow service failed to start: %s" % exc)
 
+    # 首页/媒体库焦点补分：跟随列表项给当前片取豆瓣分，写 home property。
+    # 与光底共用一个 stop 事件，Kodi 退出时一起停并清 DBID property。
+    rating_stop = threading.Event()
+    try:
+        from lib import rating_monitor
+
+        rating = rating_monitor.RatingMonitor()
+        threading.Thread(
+            target=rating.run,
+            args=(rating_stop,),
+            name="mistuary-rating-monitor",
+            daemon=True,
+        ).start()
+    except Exception as exc:  # noqa: BLE001 - 服务不能因可选功能退出
+        log.error("rating monitor service failed to start: %s" % exc)
+
     try:
         monitor.waitForAbort()
     finally:
         glow_stop.set()
+        rating_stop.set()
         del player
         resume.stop()
