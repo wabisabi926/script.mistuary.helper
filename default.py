@@ -107,6 +107,15 @@ def main():
         kodi.end_directory(HANDLE)
         return
 
+    if req.action == "actor_info":
+        # 详情页演员头像下键：名字由皮肤用 $ESCINFO 作为 query 参数直接传入，
+        # helper 从 Emby 取简介/生日/头像/作品，写回属性并打开皮肤窗口。
+        from lib import actor_info
+
+        actor_info.run(req)
+        kodi.end_directory(HANDLE)
+        return
+
     if req.action == "settings_snapshot":
         from lib import skin_bridge
 
