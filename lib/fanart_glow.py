@@ -24,6 +24,7 @@ from lib import log
 PROPERTY_GLOW = "Mistuary.FanartGlow"
 PROPERTY_SOURCE = "Mistuary.FanartSource"
 HOME_WINDOW_ID = 10000
+MOVIEINFO_DIALOG_ID = 12003
 
 # 满屏清晰图 + 35% 淡色光（2026-11-10）：色光只以 35% 透明度覆在图左 1/3，
 # 做彩色光晕而不是替换画面。0.60 在这层淡色光里几乎看不出来；0.85 才有
@@ -205,16 +206,12 @@ class FanartGlowMonitor:
         self._pending = None
 
     def _relevant_window(self):
-        import xbmc
+        import xbmcgui
 
-        # View_51_Poster 是 Home 窗口里的 view，所以 Home 命中即覆盖季页。
-        # Kodi 22 没有 videoinformation / tvshowinformation 这两个窗口名：
-        # 写进表达式会每 tick 刷两条 "Window Translator: Can't find window"。
-        # 电影 / 剧集 / 单集详情都是 DialogVideoInfo.xml，统一叫 movieinformation。
-        return bool(
-            xbmc.getCondVisibility(
-                "Window.IsVisible(Home) | Window.IsVisible(movieinformation)"
-            )
+        # Use integer window/dialog IDs to avoid InfoAssociativeGroup::Evaluate race in background thread.
+        return (
+            xbmcgui.getCurrentWindowId() == HOME_WINDOW_ID
+            or xbmcgui.getCurrentWindowDialogId() == MOVIEINFO_DIALOG_ID
         )
 
     def _read_source(self):
@@ -228,7 +225,8 @@ class FanartGlowMonitor:
             if value and value not in ("undefined",) and not value.startswith("$"):
                 return value
         # 详情页 <onload> 已经把 infobackground 写进 Window(home)。
-        if xbmc.getCondVisibility("Window.IsVisible(movieinformation)"):
+        import xbmcgui
+        if xbmcgui.getCurrentWindowDialogId() == MOVIEINFO_DIALOG_ID:
             value = xbmc.getInfoLabel("Window(home).Property(infobackground)")
             if value:
                 return value
