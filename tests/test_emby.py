@@ -13,7 +13,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from urllib.parse import parse_qs, urlparse  # noqa: E402
 
-from lib import emby, http  # noqa: E402
+from lib import emby, http, kodi  # noqa: E402
 
 
 class FakeServer(object):
@@ -447,6 +447,72 @@ class TestConnectionTest(unittest.TestCase):
             ok, detail = emby.test_connection(FakeServer())
         self.assertFalse(ok)
         self.assertIn("401", detail)
+
+
+class DoubanForItemsTest(unittest.TestCase):
+    def test_maps_imdb_and_tmdb_and_skips_missing(self):
+        items = [
+            {"id": "a", "imdb": "tt111", "tmdb": "10"},
+            {"id": "b", "imdb": "", "tmdb": "20"},
+            {"id": "c", "imdb": "", "tmdb": ""},
+            {"id": "d", "imdb": "tt444", "tmdb": ""},
+        ]
+        seen = {}
+
+        def fake_keys(server, keys, ttl=0):
+            seen["keys"] = sorted(keys)
+            return {"tt111": {"rating": 8.5}, "tmdb:20": {"rating": "7.1"},
+                    "tt444": {"rating": None}}
+
+        with mock.patch.object(emby, "douban_ratings_by_keys", side_effect=fake_keys):
+            out = emby.douban_ratings_for_items(FakeServer(), items)
+
+        self.assertEqual(seen["keys"], ["tmdb:10", "tmdb:20", "tt111", "tt444"])
+        self.assertEqual(out, {"a": 8.5, "b": 7.1})
+
+    def test_failure_returns_empty(self):
+        items = [{"id": "a", "imdb": "tt1", "tmdb": ""}]
+        with mock.patch.object(emby, "douban_ratings_by_keys", return_value=None):
+            self.assertEqual(emby.douban_ratings_for_items(FakeServer(), items), {})
+        with mock.patch.object(emby, "douban_ratings_by_keys",
+                               side_effect=RuntimeError("boom")):
+            self.assertEqual(emby.douban_ratings_for_items(FakeServer(), items), {})
+
+    def test_no_keys_skips_lookup(self):
+        with mock.patch.object(emby, "douban_ratings_by_keys") as fake:
+            out = emby.douban_ratings_for_items(
+                FakeServer(), [{"id": "x", "imdb": "", "tmdb": ""}])
+        fake.assert_not_called()
+        self.assertEqual(out, {})
+
+
+class ApplyDoubanRatingTest(unittest.TestCase):
+    class _Item(object):
+        def __init__(self):
+            self.ratings = {}
+
+        def setInfo(self, *a, **k):
+            pass
+
+        def addStreamInfo(self, *a, **k):
+            pass
+
+        def setProperty(self, *a, **k):
+            pass
+
+        def setRating(self, kind, value):
+            self.ratings[kind] = value
+
+    def test_sets_douban_rating_without_overwriting_default(self):
+        li = self._Item()
+        kodi.apply_video_info(li, {"name": "x", "type": "Movie", "rating": 7.8},
+                              douban_rating=8.2)
+        self.assertEqual(li.ratings, {"douban": 8.2})
+
+    def test_missing_rating_is_ignored(self):
+        li = self._Item()
+        kodi.apply_video_info(li, {"name": "x", "type": "Movie"})
+        self.assertEqual(li.ratings, {})
 
 
 if __name__ == "__main__":

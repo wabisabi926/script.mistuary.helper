@@ -203,6 +203,7 @@ class RenderSearchTest(unittest.TestCase):
                 mock.patch.object(kodi, "add_notice") as notice, \
                 mock.patch.object(emby.config, "read_settings", lambda: {}), \
                 mock.patch.object(emby.config, "find_server", lambda sid: _Server()), \
+                mock.patch.object(emby, "douban_ratings_for_items", lambda *a, **k: {}), \
                 mock.patch.object(emby, "search_page", lambda *a, **k: (items, len(items))):
             emby.render_search(1, "plugin://script.mistuary.helper/", _Req("shows"))
 
@@ -279,6 +280,7 @@ class RenderBrowseTest(unittest.TestCase):
                 mock.patch.object(kodi, "add_notice") as notice, \
                 mock.patch.object(emby.config, "read_settings", lambda: {}), \
                 mock.patch.object(emby.config, "find_server", lambda sid: _Server()), \
+                mock.patch.object(emby, "douban_ratings_for_items", lambda *a, **k: {}), \
                 mock.patch.object(emby, "children", lambda *a, **k: items):
             emby.render_browse(1, "plugin://script.mistuary.helper/", _Req(item_id="s1"))
         return plugin, notice

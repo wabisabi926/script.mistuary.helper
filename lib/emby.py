@@ -452,6 +452,59 @@ def douban_ratings_by_imdb(server, imdbs, ttl: int = 24 * 3600):
     return douban_ratings_by_keys(server, imdbs, ttl)
 
 
+def _douban_keys(item: dict) -> list[str]:
+    """条目的豆瓣查询键：优先 IMDb，其次 `tmdb:<id>`。"""
+    keys = []
+    imdb = (item.get("imdb") or "").strip().lower()
+    if imdb:
+        keys.append(imdb)
+    tmdb = str(item.get("tmdb") or "").strip()
+    if tmdb.isdigit():
+        keys.append("tmdb:" + tmdb)
+    return keys
+
+
+def douban_ratings_for_items(server, items, ttl: int = 24 * 3600) -> dict:
+    """给一批条目批量取豆瓣分，返回 `{item_id: rating}`。
+
+    搜索 / 浏览 / 相似列表的条目是 Emby 动态条目（没有 Kodi DBID），皮肤
+    拿不到 `Rating(douban)`，所以这里直接按 IMDb / TMDb 键批量问 StrmAssistant。
+    任何失败都返回空 dict —— 没有豆瓣分就不挂，不影响列表正常显示。
+    """
+    key_map = {}
+    all_keys = set()
+    for item in items:
+        keys = _douban_keys(item)
+        if keys:
+            key_map[item["id"]] = keys
+            all_keys.update(keys)
+    if not all_keys:
+        return {}
+
+    try:
+        data = douban_ratings_by_keys(server, sorted(all_keys), ttl=ttl)
+    except Exception as exc:  # noqa: BLE001 - 列表渲染不能被评分查询拖垮
+        log.debug("douban ratings for items failed: %s" % exc)
+        return {}
+    if not data:
+        return {}
+
+    out = {}
+    for item_id, keys in key_map.items():
+        for key in keys:
+            row = data.get(key)
+            if not row:
+                continue
+            try:
+                rating = float(row.get("rating"))
+            except (TypeError, ValueError):
+                continue
+            if rating > 0:
+                out[item_id] = rating
+                break
+    return out
+
+
 def _human_error(exc: EmbyError) -> str:
     """把错误翻成用户能看懂的一句话（显示在结果列表里）。"""
     if exc.status in (401, 403):
@@ -461,7 +514,7 @@ def _human_error(exc: EmbyError) -> str:
     return i18n.t(32025, exc.status)
 
 
-def _list_item(server, item):
+def _list_item(server, item, douban_rating=None):
     """把规范化后的条目变成 ListItem（海报、背景、技术标识）。
 
     搜索和浏览两条路径共用：字段来源一致，样式才不会各走各的。
@@ -471,7 +524,7 @@ def _list_item(server, item):
     from lib import kodi
 
     list_item = xbmcgui.ListItem(label=item["name"], offscreen=True)
-    kodi.apply_video_info(list_item, item)
+    kodi.apply_video_info(list_item, item, douban_rating=douban_rating)
 
     art = {}
     poster = image_url(server, item["id"], item["image_tag"])
@@ -512,6 +565,7 @@ def render_search(handle: int, base_url: str, req) -> bool:
         kodi.add_notice(handle, base_url, _human_error(exc))
         return True
 
+    ratings = douban_ratings_for_items(server, items)
     for item in items:
         if item["is_folder"]:
             # 已同步的剧集直接进 Kodi 库：有观看状态、版本和字幕设置。
@@ -523,7 +577,8 @@ def render_search(handle: int, base_url: str, req) -> bool:
         else:
             target = play_url(server, item["id"])
 
-        xbmcplugin.addDirectoryItem(handle, target, _list_item(server, item),
+        xbmcplugin.addDirectoryItem(handle, target,
+                                    _list_item(server, item, ratings.get(item["id"])),
                                     isFolder=item["is_folder"])
 
     # 分页：标题结果这一页满了就再给一条「加载更多」；并入的额外条目不参与 offset 计算
@@ -569,10 +624,12 @@ def render_browse(handle: int, base_url: str, req) -> bool:
         kodi.add_notice(handle, base_url, _human_error(exc))
         return True
 
+    ratings = douban_ratings_for_items(server, items)
     for item in items:
         target = router.build_browse_url(base_url, item["id"]) if item["is_folder"] \
             else play_url(server, item["id"])
-        xbmcplugin.addDirectoryItem(handle, target, _list_item(server, item),
+        xbmcplugin.addDirectoryItem(handle, target,
+                                    _list_item(server, item, ratings.get(item["id"])),
                                     isFolder=item["is_folder"])
 
     if not items:
@@ -704,9 +761,11 @@ def render_similar(handle: int, base_url: str, req) -> bool:
         kodi.add_notice(handle, base_url, _human_error(exc))
         return True
 
+    ratings = douban_ratings_for_items(server, items)
     for item in items:
         target = _similar_target(server, base_url, item)
-        xbmcplugin.addDirectoryItem(handle, target, _list_item(server, item),
+        xbmcplugin.addDirectoryItem(handle, target,
+                                    _list_item(server, item, ratings.get(item["id"])),
                                     isFolder=item["is_folder"])
 
     if not items:

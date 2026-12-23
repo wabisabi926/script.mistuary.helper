@@ -14,11 +14,15 @@ MEDIATYPE = {
 }
 
 
-def apply_video_info(list_item, item: dict) -> None:
+def apply_video_info(list_item, item: dict, douban_rating=None) -> None:
     """把规范化后的条目写进 ListItem。
 
     用 `setInfo("video", {...})` 而不是新的 `setInfoTag`：
     前者在 19/20/21 都工作，后者只有 20+ 才有。
+
+    douban_rating 非空时额外挂成 `douban` 类型评分（`Rating(douban)`）：
+    默认 rating 仍是 Emby 的 CommunityRating（主评分），皮肤把豆瓣当第二枚
+    胶囊显示，两个分数互不覆盖。
     """
     info = {
         "title": item.get("name") or "",
@@ -40,6 +44,25 @@ def apply_video_info(list_item, item: dict) -> None:
         info["imdbnumber"] = item["imdb"]
 
     list_item.setInfo("video", info)
+
+    if douban_rating:
+        try:
+            score = float(douban_rating)
+        except (TypeError, ValueError):
+            score = 0.0
+        if score > 0:
+            # 任意字符串都可作评分类型名，皮肤读 ListItem.Rating(douban)。
+            # 优先走 InfoTagVideo.setRating（Kodi 21/22 原生，不刷弃用警告），
+            # 老版本没有该方法时退回 ListItem.setRating(type, rating)。
+            tag = None
+            try:
+                tag = list_item.getVideoInfoTag()
+            except Exception:  # noqa: BLE001 - 兼容没有该方法的旧 ListItem
+                tag = None
+            if tag is not None and hasattr(tag, "setRating"):
+                tag.setRating(score, 0, "douban")
+            else:
+                list_item.setRating("douban", score)
 
     # streamdetails 只能走 addStreamInfo —— setInfo 写不进去。
     # 皮肤的技术标识（4K / DV / HEVC / 声道）读的是 ListItem.VideoResolution
