@@ -21,14 +21,15 @@ from urllib.parse import parse_qs
 class Request(object):
     """一次调用的意图。字段少而明确，避免用 dict 到处传。"""
 
-    __slots__ = ("mode", "action", "type", "query", "dbid", "imdb", "tmdb",
+    __slots__ = ("mode", "action", "type", "source", "query", "dbid", "imdb", "tmdb",
                  "title", "year", "key", "offset", "item_id", "raw")
 
-    def __init__(self, mode="", action="", type="", query="", dbid="", imdb="",
+    def __init__(self, mode="", action="", type="", source="", query="", dbid="", imdb="",
                  tmdb="", title="", year="", key="", offset=0, item_id="", raw=""):
         self.mode = mode
         self.action = action
         self.type = type
+        self.source = source
         self.query = query
         self.dbid = dbid
         self.imdb = imdb
@@ -111,6 +112,7 @@ def parse(raw: str) -> Request:
         mode=one("mode"),
         action=one("action"),
         type=one("type"),
+        source=one("source"),
         query=query,
         dbid=one("dbid"),
         imdb=one("imdb"),

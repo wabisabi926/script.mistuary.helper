@@ -1,23 +1,21 @@
 # -*- coding: utf-8 -*-
-"""把 Kodi 本地视频源列成「媒体库」目录项。
+"""把 Kodi 视频库列成「媒体库」目录项（本地源 / Emby 库节点）。
 
 官方 Kodi 22 没有 `videodb://medialibraries/`：上游 RC2 的
 `medialibraries` / `sources=local` / `library.art` 都是魔改内核能力，
-不能照搬。纯本地刮削库能稳定拿到的只有 `sources.xml` 里的 video source，
-所以这里把每个 source 当成一个「媒体库」卡片返回给皮肤。
+不能照搬。这里按数据来源分两支：
 
-不做的事：
-- 不解析 E4K 注入的 `emby-for-kodi-next-gen-*` 源（它是 Emby 库，不是本地库）；
-- 不写任何库数据；只读 MyVideos 的 `path` 表拿「源 → 内容类型」；
-- 不把 source 路径改写/library node（官方内核没有对应虚拟节点）；
-- 不在数据层 import xbmc，纯函数可直接单测。
+- 本地源（`source=local`，也是旧皮肤不带 source 时的默认）：
+  `sources.xml` 的 video source，过滤掉 E4K 注入的 `emby-for-kodi-next-gen-*` 源；
+- Emby 源（`source=emby`）：E4K 生成的库节点目录
+  `special://profile/library/video/emby_movies_<库名>/` 与
+  `emby_tvshows_<库名>/`，读各自的 `index.xml` 取 label / icon / embyvieworder，
+  点击进入 `library://video/emby_movies_<库名>/all.xml`；
+- 自动（`source=auto`）：有 Emby 库节点就用 Emby 源，否则用本地源。
+  这样 E4K 装了但库是本地刮削的情况（没有任何 emby_* 目录）不会被误判。
 
-点击卡片进入的是对应视频源。若该源已刮削进 Kodi 库，仍能在文件视图里
-看到刮削信息；这是官方内核上不依赖魔改的最稳路径。
-
-类型来源：Kodi 新增视频源时选的「电影/电视剧」存在 `MyVideos*.db` 的
-`path.strContent`（JSON-RPC 没有读取接口）。源没设过类型时归为「未分类」，
-只在 `type=movies` 行里兜底出现，避免两页重复。
+不读 Emby API、不碰 token、不联网；不写任何库数据；
+只读 MyVideos 的 `path` 表拿本地源的内容类型；数据层不 import xbmc，可直接单测。
 """
 
 from __future__ import annotations
@@ -37,6 +35,11 @@ EMBY_PATH_MARKERS = ("/emby_addon_mode/", "127.0.0.1:57342")
 # Kodi 视频源可选的内容类型里，本插件只关心这两种。
 VIDEO_CONTENTS = ("movies", "tvshows")
 _DB_NAME = re.compile(r"^myvideos(\d+)\.db$", re.IGNORECASE)
+# E4K 生成的库节点目录前缀（见 plugin.service.emby-next-gen/emby/views.py add_nodes）
+EMBY_VIEW_DIR_PREFIX = "emby_"
+EMBY_VIEW_LABEL_PREFIX = "EMBY: "
+_VIEW_LABEL_SUFFIX = re.compile(r"\s*\((movies|tvshows)\)\s*$", re.IGNORECASE)
+_MISSING_ORDER = 10 ** 9
 
 
 def video_db_path(profile: str | None = None) -> str:
@@ -169,18 +172,124 @@ def cover_path(name: str, directory: str | None = None) -> str:
     return path if os.path.isfile(path) else ""
 
 
+def library_video_dir(profile: str | None = None) -> str:
+    """Kodi 的 userdata/library/video（E4K 的库节点目录在这里）。"""
+    return os.path.join(profile or config.profile_dir(), "library", "video")
+
+
+def _clean_view_label(label: str, fallback: str) -> str:
+    """E4K 的 index.xml label → 干净库名。
+
+    实测形如 `EMBY: 华语电影 (movies)`；mixed 库会叠两层后缀
+    `EMBY: 名称 (movies) (movies)`，所以循环剥。剥完为空时退回目录名。
+    """
+    text = (label or "").strip()
+    if text.startswith(EMBY_VIEW_LABEL_PREFIX):
+        text = text[len(EMBY_VIEW_LABEL_PREFIX):].strip()
+    while True:
+        stripped = _VIEW_LABEL_SUFFIX.sub("", text).strip()
+        if stripped == text:
+            break
+        text = stripped
+    return text or fallback
+
+
+def _view_order(root) -> int:
+    raw = (root.get("embyvieworder") or "").strip()
+    try:
+        return int(raw)
+    except (TypeError, ValueError):
+        return _MISSING_ORDER
+
+
+def _read_view_node(index_path: str):
+    """读一个库目录的 index.xml，返回 (label, icon, order)；失败返回 None。"""
+    try:
+        root = ET.parse(index_path).getroot()
+    except (OSError, ET.ParseError):
+        return None
+    label = (root.findtext("label") or "").strip()
+    icon = (root.findtext("icon") or "").strip()
+    return label, icon, _view_order(root)
+
+
+def emby_libraries(profile: str | None = None, media_type: str = "movies") -> list[dict]:
+    """E4K 生成的 Emby 库节点 → 媒体库目录项（按 embyvieworder 排序）。
+
+    目录：library/video/emby_<movies|tvshows>_<库名>/index.xml。
+    点击目标用目录名（E4K 的 valid_Filename 版本）拼 `library://.../all.xml`，
+    显示名用 label 剥前缀后的干净库名。
+    """
+    content = (media_type or "").strip().lower()
+    if content not in VIDEO_CONTENTS:
+        return []
+    base = library_video_dir(profile)
+    prefix = "%s%s_" % (EMBY_VIEW_DIR_PREFIX, content)
+    try:
+        names = os.listdir(base)
+    except OSError:
+        return []
+
+    items = []
+    for dirname in names:
+        if not dirname.startswith(prefix):
+            continue
+        folder = os.path.join(base, dirname)
+        if not os.path.isdir(folder):
+            continue
+        node = _read_view_node(os.path.join(folder, "index.xml"))
+        if node is None:
+            continue
+        label, icon, order = node
+        fallback = dirname[len(prefix):] or dirname
+        name = _clean_view_label(label, fallback)
+        if not name:
+            continue
+        items.append({
+            "name": name,
+            "path": "library://video/%s/all.xml" % dirname,
+            "thumb": cover_path(name) or icon,
+            "_order": order,
+        })
+    items.sort(key=lambda item: (item["_order"], item["name"].casefold()))
+    for item in items:
+        item.pop("_order", None)
+    return items
+
+
 def render_libraries(handle: int, base_url: str, req, profile: str | None = None) -> bool:
-    """mode=libraries 的渲染入口；目录由入口统一 endOfDirectory。"""
+    """mode=libraries 的渲染入口；目录由入口统一 endOfDirectory。
+
+    `source`：`local`（缺省，兼容旧皮肤）/ `emby` / `auto`；
+    Emby 节点为空时回退本地源（auto 无 Emby 节点、或 emby 档解析不到节点）。
+    """
     import xbmcgui
     import xbmcplugin
 
     media_type = (getattr(req, "type", "") or "").strip().lower()
-    items = local_sources(profile)
-    total = len(items)
-    if media_type in VIDEO_CONTENTS:
-        items = filter_sources(items, library_content_map(profile), media_type)
-    log.info("media libraries: %d/%d local video source(s), type=%s"
-             % (len(items), total, media_type))
+    source = str(getattr(req, "source", "") or "local").strip().lower()
+    if source not in ("auto", "emby", "local"):
+        source = "local"
+
+    items = []
+    if source in ("auto", "emby"):
+        items = emby_libraries(profile, media_type)
+        if items:
+            log.info("media libraries: %d Emby library node(s), type=%s"
+                     % (len(items), media_type))
+        else:
+            log.info("media libraries: no Emby library nodes for type=%s, "
+                     "falling back to local sources" % media_type)
+            source = "local"
+
+    if source == "local":
+        local = local_sources(profile)
+        total = len(local)
+        if media_type in VIDEO_CONTENTS:
+            local = filter_sources(local, library_content_map(profile), media_type)
+        log.info("media libraries: %d/%d local video source(s), type=%s"
+                 % (len(local), total, media_type))
+        items = local
 
     try:
         xbmcplugin.setContent(handle, "videos")

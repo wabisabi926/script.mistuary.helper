@@ -76,6 +76,12 @@ class ParseTest(unittest.TestCase):
         req = router.parse("?mode=search&type=movies&type=shows&query=x")
         self.assertEqual(req.type, "movies")
 
+    def test_source_param(self):
+        req = router.parse("?mode=libraries&type=movies&source=emby")
+        self.assertEqual(req.mode, "libraries")
+        self.assertEqual(req.source, "emby")
+        self.assertEqual(router.parse("?mode=libraries&type=movies").source, "")
+
     def test_long_query(self):
         long_query = "测试" * 500
         req = router.parse("?mode=search&query=%s" % long_query)

@@ -198,5 +198,124 @@ class RenderLibrariesTest(unittest.TestCase):
         self.assertEqual([path for path, _, _ in plugin.items], ["D:/TV"])
 
 
+class EmbyLibrariesTest(unittest.TestCase):
+    """E4K 生成的库节点目录 → 媒体库目录项（不联网、不读 Emby API）。"""
+
+    def _write_node(self, profile, dirname, label, order=None, icon="image://cover"):
+        folder = os.path.join(profile, "library", "video", dirname)
+        os.makedirs(folder, exist_ok=True)
+        order_attr = ' embyvieworder="%s"' % order if order is not None else ""
+        xml = ('<?xml version="1.0" encoding="UTF-8" standalone="yes" ?>\n'
+               '<node order="0"%s>\n'
+               '    <label>%s</label>\n'
+               '    <icon>%s</icon>\n'
+               '</node>' % (order_attr, label, icon))
+        with open(os.path.join(folder, "index.xml"), "w", encoding="utf-8") as handle:
+            handle.write(xml)
+        return folder
+
+    def test_reads_movies_nodes_sorted_by_view_order(self):
+        with tempfile.TemporaryDirectory() as profile:
+            self._write_node(profile, "emby_movies_外语电影", "EMBY: 外语电影 (movies)", order=2)
+            self._write_node(profile, "emby_movies_华语电影", "EMBY: 华语电影 (movies)", order=1)
+            self._write_node(profile, "emby_tvshows_国产剧", "EMBY: 国产剧 (tvshows)", order=4)
+            with mock.patch.object(library_icons, "icons_dir", return_value=profile):
+                items = media_libraries.emby_libraries(profile, "movies")
+        self.assertEqual([item["name"] for item in items], ["华语电影", "外语电影"])
+        self.assertEqual(items[0]["path"], "library://video/emby_movies_华语电影/all.xml")
+        self.assertEqual(items[0]["thumb"], "image://cover")
+
+    def test_tvshows_only_lists_tvshow_nodes(self):
+        with tempfile.TemporaryDirectory() as profile:
+            self._write_node(profile, "emby_movies_华语电影", "EMBY: 华语电影 (movies)", order=1)
+            self._write_node(profile, "emby_tvshows_国产剧", "EMBY: 国产剧 (tvshows)", order=2)
+            with mock.patch.object(library_icons, "icons_dir", return_value=profile):
+                items = media_libraries.emby_libraries(profile, "tvshows")
+        self.assertEqual([item["name"] for item in items], ["国产剧"])
+        self.assertEqual(items[0]["path"], "library://video/emby_tvshows_国产剧/all.xml")
+
+    def test_cleans_double_suffix_and_falls_back_to_dirname(self):
+        with tempfile.TemporaryDirectory() as profile:
+            self._write_node(profile, "emby_movies_混合", "EMBY: 混合 (movies) (movies)", order=1)
+            self._write_node(profile, "emby_movies_无标签", "", order=2)
+            with mock.patch.object(library_icons, "icons_dir", return_value=profile):
+                items = media_libraries.emby_libraries(profile, "movies")
+        self.assertEqual([item["name"] for item in items], ["混合", "无标签"])
+
+    def test_missing_order_sorts_last(self):
+        with tempfile.TemporaryDirectory() as profile:
+            self._write_node(profile, "emby_movies_乙", "EMBY: 乙 (movies)", order=None)
+            self._write_node(profile, "emby_movies_甲", "EMBY: 甲 (movies)", order=5)
+            with mock.patch.object(library_icons, "icons_dir", return_value=profile):
+                items = media_libraries.emby_libraries(profile, "movies")
+        self.assertEqual([item["name"] for item in items], ["甲", "乙"])
+
+    def test_uses_synced_cover_when_present(self):
+        with tempfile.TemporaryDirectory() as profile:
+            self._write_node(profile, "emby_movies_华语电影", "EMBY: 华语电影 (movies)", order=1)
+            cover = os.path.join(profile, "华语电影.png")
+            with open(cover, "wb") as handle:
+                handle.write(b"PNG")
+            with mock.patch.object(library_icons, "icons_dir", return_value=profile):
+                items = media_libraries.emby_libraries(profile, "movies")
+        self.assertEqual(items[0]["thumb"].replace("\\", "/"), cover.replace("\\", "/"))
+
+    def test_ignores_broken_or_missing_nodes(self):
+        with tempfile.TemporaryDirectory() as profile:
+            os.makedirs(os.path.join(profile, "library", "video", "emby_movies_坏节点"))
+            self.assertEqual(media_libraries.emby_libraries(profile, "movies"), [])
+            self.assertEqual(media_libraries.emby_libraries(profile, "tvshows"), [])
+            self.assertEqual(media_libraries.emby_libraries(profile, "music"), [])
+        with tempfile.TemporaryDirectory() as empty:
+            self.assertEqual(media_libraries.emby_libraries(empty, "movies"), [])
+
+
+class RenderLibrariesSourceTest(unittest.TestCase):
+    def _render(self, req, emby=(), local=(), rows=()):
+        plugin = FakePlugin()
+        fake_modules = {
+            "xbmcgui": types.SimpleNamespace(ListItem=FakeListItem),
+            "xbmcplugin": plugin,
+        }
+        with mock.patch.dict(sys.modules, fake_modules), \
+                mock.patch.object(media_libraries, "emby_libraries", return_value=list(emby)), \
+                mock.patch.object(media_libraries, "local_sources", return_value=list(local)), \
+                mock.patch.object(media_libraries, "library_content_map", return_value=list(rows)), \
+                mock.patch.object(library_icons, "icons_dir", return_value=tempfile.gettempdir()):
+            media_libraries.render_libraries(12, "plugin://helper/", req)
+        return [path for path, _, _ in plugin.items]
+
+    def test_auto_prefers_emby_nodes(self):
+        emby = [{"name": "华语电影", "path": "library://video/emby_movies_华语电影/all.xml",
+                 "thumb": ""}]
+        paths = self._render(mock.Mock(type="movies", source="auto"),
+                             emby=emby, local=[{"name": "电影", "path": "D:/Movies", "thumb": ""}])
+        self.assertEqual(paths, ["library://video/emby_movies_华语电影/all.xml"])
+
+    def test_auto_without_emby_nodes_uses_local_sources(self):
+        paths = self._render(mock.Mock(type="movies", source="auto"), emby=[],
+                             local=[{"name": "电影", "path": "D:/Movies", "thumb": ""}])
+        self.assertEqual(paths, ["D:/Movies"])
+
+    def test_emby_falls_back_to_local_when_nodes_empty(self):
+        paths = self._render(mock.Mock(type="tvshows", source="emby"), emby=[],
+                             local=[{"name": "剧集", "path": "D:/TV", "thumb": ""}],
+                             rows=[("d:/tv", "tvshows")])
+        self.assertEqual(paths, ["D:/TV"])
+
+    def test_local_source_ignores_emby_nodes(self):
+        emby = [{"name": "华语电影", "path": "library://video/emby_movies_华语电影/all.xml",
+                 "thumb": ""}]
+        paths = self._render(mock.Mock(type="movies", source="local"),
+                             emby=emby, local=[{"name": "电影", "path": "D:/Movies", "thumb": ""}])
+        self.assertEqual(paths, ["D:/Movies"])
+
+    def test_missing_source_defaults_to_local(self):
+        paths = self._render(mock.Mock(type="movies"),
+                             emby=[{"name": "华语电影", "path": "x", "thumb": ""}],
+                             local=[{"name": "电影", "path": "D:/Movies", "thumb": ""}])
+        self.assertEqual(paths, ["D:/Movies"])
+
+
 if __name__ == "__main__":
     unittest.main()
