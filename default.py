@@ -58,8 +58,8 @@ def main():
         return
 
     if req.mode == "libraries":
-        # 纯本地刮削库的「媒体库」行：只列 sources.xml 的 video source。
-        # E4K 环境皮肤仍走原来的 videodb://movies/tags/，不经过这里。
+        # 电影/电视剧页的「媒体库」行：Emby 读 E4K 库节点、本地读 sources.xml，
+        # 同一时刻只出一支（来源由皮肤设置决定，见 media_libraries.render_libraries）。
         from lib import media_libraries
 
         media_libraries.render_libraries(HANDLE, BASE_URL, req)
