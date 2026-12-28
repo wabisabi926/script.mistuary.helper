@@ -436,6 +436,34 @@ def emby_item_id(dbid, kind: str = "movie", server_id: str = "",
         return ""
 
 
+def first_episode_dbid(tvshowid) -> str:
+    """取剧集的第一集 DBID（Kodi 默认剧集顺序，即详情页代表集）。失败返回空串。"""
+    try:
+        tvshowid = int(tvshowid)
+    except (TypeError, ValueError):
+        return ""
+    if tvshowid <= 0:
+        return ""
+    try:
+        import json
+        import xbmc
+
+        payload = {
+            "jsonrpc": "2.0",
+            "id": 1,
+            "method": "VideoLibrary.GetEpisodes",
+            "params": {"tvshowid": tvshowid, "properties": ["title"],
+                       "limits": {"start": 0, "end": 1}},
+        }
+        raw = xbmc.executeJSONRPC(json.dumps(payload))
+        eps = ((json.loads(raw).get("result") or {}).get("episodes") or [])
+        if eps:
+            return str(eps[0].get("episodeid") or "")
+    except Exception:  # noqa: BLE001 - Kodi 不可用/剧集不存在都按空处理
+        return ""
+    return ""
+
+
 def video_meta(dbid) -> dict:
     """取 Kodi 条目的标题/年份/uniqueid；失败返回 {}。
 

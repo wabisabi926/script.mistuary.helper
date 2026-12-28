@@ -46,6 +46,14 @@ class HelperPlayer(xbmc.Player):
         except Exception as exc:  # noqa: BLE001 - 服务不能因异常退出
             log.error("playlist completion failed: %s" % exc)
 
+        # 播放中 HDR 类型（含 HDR Vivid）：取当前视频 DBID 后丢后台线程查 Emby。
+        try:
+            from lib import techflags
+
+            techflags.on_av_started()
+        except Exception as exc:  # noqa: BLE001
+            log.error("techflags start failed: %s" % exc)
+
     def onPlayBackPaused(self):
         try:
             self._resume.on_paused()
@@ -63,12 +71,24 @@ class HelperPlayer(xbmc.Player):
             self._resume.on_stopped()
         except Exception as exc:  # noqa: BLE001
             log.error("file resume stop failed: %s" % exc)
+        try:
+            from lib import techflags
+
+            techflags.on_playback_stopped()
+        except Exception as exc:  # noqa: BLE001
+            log.error("techflags stop failed: %s" % exc)
 
     def onPlayBackEnded(self):
         try:
             self._resume.on_ended()
         except Exception as exc:  # noqa: BLE001
             log.error("file resume end failed: %s" % exc)
+        try:
+            from lib import techflags
+
+            techflags.on_playback_stopped()
+        except Exception as exc:  # noqa: BLE001
+            log.error("techflags end failed: %s" % exc)
 
 
 class HelperService(xbmc.Monitor):

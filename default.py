@@ -74,6 +74,14 @@ def main():
         kodi.end_directory(HANDLE)
         return
 
+    if req.action == "techflags":
+        # 详情页：从 Emby 读 HDR 类型（含 HDR Vivid），写窗口属性给皮肤。
+        from lib import techflags
+
+        techflags.run_action(req)
+        kodi.end_directory(HANDLE)
+        return
+
     if req.action == "test_connection":
         from lib import config, emby
 

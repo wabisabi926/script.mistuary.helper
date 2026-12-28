@@ -83,23 +83,52 @@ def play_url(server, item_id: str) -> str:
     )
 
 
-def _hdr_type(video_range_type: str) -> str:
-    """Emby 的 VideoRangeType → Kodi 的 hdrtype 字符串（Kodi 21 的取值）。
+# HDR 归一化：键是 Kodi hdrtype 字符串（也是皮肤 NaraTechnicalHdrIconMap 的 key），值是皮肤显示文字
+_HDR_KEY_LABELS = {
+    "dolbyvision": "DOLBY VISION",
+    "hdr10plus": "HDR10+",
+    "hdr10": "HDR10",
+    "hdrvivid": "HDR VIVID",
+    "hlg": "HLG",
+}
 
-    认不出来就返回空串：Kodi 收到未知值会直接不认，不如不给。
+
+def _norm_hdr(value: str) -> tuple:
+    """Emby 的 HDR 字段值 → (hdrtype 键, 显示文字)。认不出来返回 ("", "")。"""
+    v = (value or "").strip().upper().replace("_", " ")
+    if not v or v in ("SDR", "NONE", "UNKNOWN"):
+        return "", ""
+    if v.startswith("DOVI") or v.replace(" ", "") == "DOLBYVISION":
+        return "dolbyvision", _HDR_KEY_LABELS["dolbyvision"]
+    if v in ("HDR10PLUS", "HDR10+", "HDR 10+", "HDR10 PLUS"):
+        return "hdr10plus", _HDR_KEY_LABELS["hdr10plus"]
+    if v in ("HDRVIVID", "HDR VIVID"):
+        return "hdrvivid", _HDR_KEY_LABELS["hdrvivid"]
+    if v in ("HDR10", "HDR 10"):
+        return "hdr10", _HDR_KEY_LABELS["hdr10"]
+    if v == "HLG":
+        return "hlg", _HDR_KEY_LABELS["hlg"]
+    return "", ""
+
+
+def hdr_from_stream(stream: dict) -> tuple:
+    """从 Emby 视频流字典取 HDR：依次看 VideoRangeType → VideoRange → ExtendedVideoType。
+
+    神医助手（StrmAssistant）把 HDR Vivid 写进 VideoRange（"HDR Vivid"），
+    VideoRangeType 字段为空，所以不能只读 VideoRangeType。
     """
-    value = (video_range_type or "").strip().upper()
-    if not value or value == "SDR":
-        return ""
-    if value.startswith("DOVI"):
-        return "dolbyvision"
-    if value in ("HDR10PLUS", "HDR10+"):
-        return "hdr10plus"
-    if value.startswith("HDR10"):
-        return "hdr10"
-    if value == "HLG":
-        return "hlg"
-    return ""
+    if not isinstance(stream, dict):
+        return "", ""
+    for field in ("VideoRangeType", "VideoRange", "ExtendedVideoType"):
+        hdr_type, label = _norm_hdr(stream.get(field) or "")
+        if hdr_type:
+            return hdr_type, label
+    return "", ""
+
+
+def _hdr_type(video_range_type: str) -> str:
+    """Emby 的 VideoRangeType → Kodi 的 hdrtype 字符串（旧调用兼容）。"""
+    return _norm_hdr(video_range_type)[0]
 
 
 def normalize(raw: dict) -> dict:
@@ -161,7 +190,7 @@ def normalize(raw: dict) -> dict:
             "codec": (video_stream.get("Codec") or "").lower(),
             "width": int(video_stream.get("Width") or 0),
             "height": int(video_stream.get("Height") or 0),
-            "hdrtype": _hdr_type(video_stream.get("VideoRangeType") or ""),
+            "hdrtype": hdr_from_stream(video_stream)[0] if video_stream else "",
         } if video_stream else {},
         "audio": {
             "codec": (audio_stream.get("Codec") or "").lower(),

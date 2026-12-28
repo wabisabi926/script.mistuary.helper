@@ -22,10 +22,11 @@ class Request(object):
     """一次调用的意图。字段少而明确，避免用 dict 到处传。"""
 
     __slots__ = ("mode", "action", "type", "source", "query", "dbid", "imdb", "tmdb",
-                 "title", "year", "key", "offset", "item_id", "raw")
+                 "title", "year", "key", "offset", "item_id", "episode_dbid", "raw")
 
     def __init__(self, mode="", action="", type="", source="", query="", dbid="", imdb="",
-                 tmdb="", title="", year="", key="", offset=0, item_id="", raw=""):
+                 tmdb="", title="", year="", key="", offset=0, item_id="", episode_dbid="",
+                 raw=""):
         self.mode = mode
         self.action = action
         self.type = type
@@ -39,6 +40,7 @@ class Request(object):
         self.key = key
         self.offset = offset
         self.item_id = item_id
+        self.episode_dbid = episode_dbid
         self.raw = raw
 
     def __repr__(self):
@@ -122,6 +124,7 @@ def parse(raw: str) -> Request:
         key=one("key"),
         offset=max(0, offset),
         item_id=one("id"),
+        episode_dbid=one("episode_dbid"),
         raw=raw,
     )
 
