@@ -1,3 +1,8 @@
+0.6.8 HDR Vivid 技术标识
+[新增]
+- 从 Emby 读取 HDR 类型（含 HDR Vivid）供皮肤详情页与播放 OSD 显示
+- 搜索、相似影片等条目补全 HDR 标识（读取 VideoRange / ExtendedVideoType）
+
 0.6.7 媒体库目录支持 Emby 库与本地源
 [新增]
 - 媒体库目录按皮肤设置列 Emby 库（读 E4K 库节点，过滤空库）或本地视频源
