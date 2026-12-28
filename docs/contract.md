@@ -181,7 +181,7 @@ TvShowRepresentative.VideoCodec / AudioCodec / AudioChannels
 | 搜索：未同步剧集浏览 | ✅ 0.3.11：进插件自己的季/集列表 | ❌ 不显示（只保留库内结果） |
 | 搜索：别名 / 分词 | ❌ 未实现 | ❌ 没有（本地没有分词器） |
 | 详情页豆瓣胶囊 | ✅ 显示 | 整行不显示，其余评分胶囊照常 |
-| 剧集代表集技术标识 | 不适用（皮肤自行处理） | 皮肤自己的 `ListItemAbsolute(0)` 推断，**行为不变** |
+| 剧集代表集技术标识 | ✅ 0.6.8（`action=techflags`） | 皮肤传代表集 DBID，helper 查 Emby 单集 HDR 并写 `Mistuary.TechFlags.DBID/HdrType/HdrLabel/HdrDetail`，按 DBID 校验防串项 |
 | 启动 / 播放 / 设置 | 不受影响 | 不受影响 |
 
 ## 五、四条硬约束
@@ -216,7 +216,8 @@ TvShowRepresentative.VideoCodec / AudioCodec / AudioChannels
 | 搜索剧集跳 Kodi 媒体库 | 0.3.10 |
 | 未同步剧集浏览 | 0.3.11 |
 | 搜索/浏览/相似条目豆瓣评分 | 0.6.6 |
-| 代表集标识 | 不适用（M3 不做，不承诺版本） |
+| HDR Vivid 技术标识（详情页 + OSD） | 0.6.8 |
+| 代表集 HDR 标识 | 0.6.8（`action=techflags`，DBID 校验） |
 
 皮肤目前**不做版本比较**（Kodi 没有可靠的版本比较表达式），只做
 `System.AddonIsEnabled` 软探测；旧版插件对新增功能什么都不写，皮肤自然隐藏，
@@ -328,4 +329,4 @@ helper 在打开 `Custom_1115_FileResume.xml` 前写 `Window(home)` 属性：
    - ≥5 位连写英文（`NOLAN` / `ACTION`）：皮肤键盘可达，2026-11-13 起能带出演员/类型作品
    - 含空格人名（`Tom Hanks`）：皮肤键盘打不出空格，只能外接输入
    要真正用起来，需要给人物加拼音首字母，或在皮肤里加「人物」结果页签。
-6. **代表集技术标识**：M3 明确不做。
+6. **代表集技术标识（0.6.8 起）**：`action=techflags` 按皮肤传的 `episode_dbid`（没传则查 Kodi 第一集）查 Emby 单集 HDR（含 HDR Vivid），写 `Mistuary.TechFlags.DBID/HdrType/HdrLabel/HdrDetail`；播放中由 service 在 `onAVStarted` 查当前视频写 `Mistuary.TechFlags.Playing.*`，停止/结束清空。

@@ -76,7 +76,8 @@ git ls-remote --tags origin | tail -5
 | 未同步剧集浏览 | 0.3.11 / 0.4.0 |
 | 相似影片列表 | 0.5.4（`mode=similar`） |
 | 搜索/浏览/相似条目豆瓣评分 | 0.6.6 |
-| 代表集标识 | 不适用（M3 暂缓） |
+| HDR Vivid 技术标识（详情页 + OSD） | 0.6.8 |
+| 代表集 HDR 标识 | 0.6.8（`action=techflags`） |
 
 2026-11-05 起皮肤 `addon.xml` 声明硬依赖，未装插件不加载；运行时仍保留 `AddonIsEnabled`
 软探测用于隐藏入口，不比较版本。
